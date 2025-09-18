@@ -1,0 +1,1050 @@
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+
+// This is an application that helps engineers and students design and analyze truss structures.
+// It uses the Direct Stiffness Method to perform structural analysis and visualizes the results
+// in real-time, including deformation, member forces, and failure modes.
+
+// Load Tailwind CSS for utility-first styling
+// This is done via CDN to keep the application in a single file.
+const TailwindCSS = () => (
+  <script src="https://cdn.tailwindcss.com"></script>
+);
+
+// --- ICONS (Inlined SVGs for self-containment and professional aesthetic) ---
+// Using modern, clean icons for a polished feel.
+const CursorArrowIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>;
+const PlusIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
+const MinusIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" x2="19" y1="12" y2="12" /></svg>;
+const DownloadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>;
+const TruckIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M2 17h15.27a1 1 0 0 0 .94-.66l2.63-7.34A1 1 0 0 0 20 8H10"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>;
+const Trash2Icon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>;
+const PlayIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>;
+const SquareIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>;
+const RefreshCwIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>;
+const AlertTriangleIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>;
+const CheckCircleIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+const XIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>;
+const ZapIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2z"/></svg>;
+const RollerIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 17a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8z"/><path d="M12 5V2"/><path d="M12 22v-3"/><path d="m6 12-3-3 3-3"/><path d="m18 12 3 3-3 3"/></svg>;
+const PathIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 12.5a10 10 0 0 0 19 0" /><path d="M2.5 2.5a10 10 0 0 1 19 0" /></svg>;
+const MenuIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>;
+const InfoIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>;
+
+// --- Physics & Math Core Functions ---
+// These functions perform the heavy lifting of the structural analysis.
+// They are kept outside the React components for better performance.
+
+/**
+ * Solves a 2D truss problem using the Direct Stiffness Method.
+ * This is the primary static analysis engine for the application.
+ * @param {Array<Object>} nodes - Array of node objects.
+ * @param {Array<Object>} members - Array of member objects.
+ * @param {Array<Object>} loads - Array of load objects.
+ * @param {Object} memberDamage - A map of member IDs to damage percentage (0 to 1).
+ * @returns {Object} - An object containing simulation results, or an error.
+ */
+const solveTruss = (nodes, members, loads, memberDamage = {}) => {
+  const activeMembers = members.filter(m => (memberDamage[m.id] || 0) < 1);
+  const activeNodes = nodes;
+
+  const nodeMap = new Map(activeNodes.map(n => [n.id, n]));
+  const dofMap = new Map();
+  let dofCount = 0;
+
+  // Map each unconstrained degree of freedom (DOF) to a unique index
+  // A node can move in X and Y unless its support type constrains it.
+  activeNodes.forEach(node => {
+    if (node.type !== 'fixed' && node.type !== 'pin') { dofMap.set(`${node.id}-x`, dofCount++); }
+    if (node.type !== 'roller' && node.type !== 'fixed') { dofMap.set(`${node.id}-y`, dofCount++); }
+  });
+
+  if (dofCount === 0) return { status: 'error', message: 'Structure is fully constrained.', K: [], F: [], dofMap, dofCount };
+
+  // Initialize global stiffness matrix K and force vector F
+  const K = Array(dofCount).fill(0).map(() => Array(dofCount).fill(0));
+  const F = Array(dofCount).fill(0);
+
+  // Apply external loads to the force vector
+  loads.forEach(load => {
+    const dofX = dofMap.get(`${load.nodeId}-x`);
+    const dofY = dofMap.get(`${load.nodeId}-y`);
+    if (dofX !== undefined) F[dofX] += load.fx;
+    if (dofY !== undefined) F[dofY] += load.fy;
+  });
+
+  // Assemble the global stiffness matrix from each member's stiffness matrix
+  activeMembers.forEach(member => {
+    const n1 = nodeMap.get(member.startNodeId); const n2 = nodeMap.get(member.endNodeId);
+    if (!n1 || !n2) return;
+    const dx = n2.x - n1.x; const dy = n2.y - n1.y;
+    const L = Math.sqrt(dx * dx + dy * dy);
+    if (L === 0) return;
+    const damage = memberDamage[member.id] || 0;
+    const E_eff = member.material.E * (1 - damage);
+    const A = member.material.A;
+    const EA_L = (E_eff * A) / L;
+    const c = dx / L; const s = dy / L;
+    const k_elem = [[c * c, c * s, -c * c, -c * s], [c * s, s * s, -c * s, -s * s], [-c * c, -c * s, c * c, c * s], [-c * s, -s * s, c * s, c * c]].map(r => r.map(v => v * EA_L));
+    const dofs = [dofMap.get(`${n1.id}-x`), dofMap.get(`${n1.id}-y`), dofMap.get(`${n2.id}-x`), dofMap.get(`${n2.id}-y`)];
+    for (let i = 0; i < 4; i++) {
+      if (dofs[i] === undefined) continue;
+      for (let j = 0; j < 4; j++) {
+        if (dofs[j] === undefined) continue;
+        K[dofs[i]][dofs[j]] += k_elem[i][j];
+      }
+    }
+  });
+
+  try {
+    // Invert the stiffness matrix to solve for displacements (U = K⁻¹F)
+    const K_inv = invertMatrix(K);
+    if (!K_inv) throw new Error("Matrix is singular. The structure is likely unstable or a mechanism.");
+
+    const U_vector = multiplyMatrixVector(K_inv, F);
+
+    // Map the displacement vector back to individual nodes
+    const displacements = {};
+    activeNodes.forEach(node => {
+      const ux = (node.type !== 'fixed' && node.type !== 'pin') ? U_vector[dofMap.get(`${node.id}-x`)] : 0;
+      const uy = (node.type !== 'roller' && node.type !== 'fixed') ? U_vector[dofMap.get(`${node.id}-y`)] : 0;
+      displacements[node.id] = { ux, uy };
+    });
+
+    // Calculate forces and stresses in each member
+    const member_results = members.map(member => {
+      const damage = memberDamage[member.id] || 0;
+      if (damage === 1) return { id: member.id, force: 0, stress: 0, strain: 0, damage: 1 };
+      const n1 = nodeMap.get(member.startNodeId); const n2 = nodeMap.get(member.endNodeId);
+      if (!n1 || !n2) return { id: member.id, force: 0, stress: 0, strain: 0, damage };
+      const L = Math.sqrt((n2.x - n1.x) ** 2 + (n2.y - n1.y) ** 2);
+      if (L === 0) return { id: member.id, force: 0, stress: 0, strain: 0, damage };
+      const c = (n2.x - n1.x) / L; const s = (n2.y - n1.y) / L;
+      const { ux: u1x = 0, uy: u1y = 0 } = displacements[n1.id] || {};
+      const { ux: u2x = 0, uy: u2y = 0 } = displacements[n2.id] || {};
+      const elongation = (-c * u1x - s * u1y + c * u2x + s * u2y);
+      const E_eff = member.material.E * (1 - damage);
+      const force = (E_eff * member.material.A / L) * elongation;
+      const stress = force / member.material.A;
+      const strain = elongation / L;
+      return { id: member.id, force, stress, strain, damage };
+    });
+
+    return { status: 'success', displacements, member_results, K, F, dofMap, dofCount };
+  } catch (e) {
+    return { status: 'error', message: e.message, displacements: {}, member_results: [], K, F, dofMap, dofCount };
+  }
+};
+
+/**
+ * Assembles the Geometric Stiffness Matrix (Kg) for a truss.
+ * This is used for stability (buckling) analysis.
+ */
+const assembleGeometricStiffnessMatrix = (nodes, members, member_results, dofMap, dofCount) => {
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
+  const memberForceMap = new Map(member_results.map(r => [r.id, r.force]));
+  const Kg = Array(dofCount).fill(0).map(() => Array(dofCount).fill(0));
+
+  members.forEach(member => {
+    const n1 = nodeMap.get(member.startNodeId); const n2 = nodeMap.get(member.endNodeId);
+    if (!n1 || !n2) return;
+
+    const P = memberForceMap.get(member.id) || 0;
+    const dx = n2.x - n1.x; const dy = n2.y - n1.y;
+    const L = Math.sqrt(dx * dx + dy * dy);
+    if (L === 0) return;
+
+    const c = dx / L; const s = dy / L;
+    const P_L = P / L;
+
+    const kg_elem = [
+      [s * s, -c * s, -s * s, c * s], [-c * s, c * c, c * s, -c * c],
+      [-s * s, c * s, s * s, -c * s], [c * s, -c * c, -c * s, c * c]
+    ].map(row => row.map(val => val * P_L));
+
+    const dofs = [dofMap.get(`${n1.id}-x`), dofMap.get(`${n1.id}-y`), dofMap.get(`${n2.id}-x`), dofMap.get(`${n2.id}-y`)];
+
+    for (let i = 0; i < 4; i++) {
+      if (dofs[i] === undefined) continue;
+      for (let j = 0; j < 4; j++) {
+        if (dofs[j] === undefined) continue;
+        Kg[dofs[i]][dofs[j]] += kg_elem[i][j];
+      }
+    }
+  });
+  return Kg;
+};
+
+/**
+ * Solves the generalized eigenvalue problem $(K + λK_g)u = 0$ to find the buckling load factor.
+ * Uses the Power Iteration method for simplicity.
+ */
+const solveEigenvalueProblem = (K, Kg, dofCount) => {
+  if (K.length === 0 || dofCount === 0) return { factor: Infinity, modeShape: [] };
+
+  try {
+    const K_inv = invertMatrix(K);
+    if (!K_inv) throw new Error("Stiffness matrix is singular.");
+    const Neg_K_inv = K_inv.map(row => row.map(v => -v));
+    const A = multiplyMatrices(Neg_K_inv, Kg);
+
+    let b = Array(dofCount).fill(1);
+    let eigenvalue;
+    const MAX_ITER = 100;
+    const TOLERANCE = 1e-6;
+
+    for (let i = 0; i < MAX_ITER; i++) {
+      const Ab = multiplyMatrixVector(A, b);
+      const norm = Math.sqrt(Ab.reduce((acc, val) => acc + val * val, 0));
+      const new_b = Ab.map(v => v / norm);
+      const new_eigenvalue = multiplyMatrixVector(A, new_b).reduce((acc, v, j) => acc + v * new_b[j], 0);
+      if (eigenvalue && Math.abs(new_eigenvalue - eigenvalue) < TOLERANCE) {
+        eigenvalue = new_eigenvalue;
+        b = new_b;
+        break;
+      }
+      eigenvalue = new_eigenvalue;
+      b = new_b;
+    }
+
+    const bucklingFactor = 1 / eigenvalue;
+    return { factor: bucklingFactor, modeShape: b };
+  } catch (e) {
+    console.error("Eigenvalue solution failed:", e);
+    return { factor: Infinity, modeShape: [] };
+  }
+};
+
+/**
+ * Inverts a square matrix using the Gauss-Jordan elimination method.
+ */
+const invertMatrix = (M) => {
+  if (M.length === 0 || M.length !== M[0].length) return null;
+  const n = M.length;
+  const I = Array(n).fill(0).map((_, i) => Array(n).fill(0).map((__, j) => i === j ? 1 : 0));
+  const C = M.map((row, i) => [...row, ...I[i]]);
+  for (let i = 0; i < n; i++) {
+    let pivot = i;
+    while (pivot < n && Math.abs(C[pivot][i]) < 1e-9) pivot++;
+    if (pivot === n) return null; // Matrix is singular
+    [C[i], C[pivot]] = [C[pivot], C[i]];
+    const div = C[i][i];
+    for (let j = i; j < 2 * n; j++) C[i][j] /= div;
+    for (let k = 0; k < n; k++) {
+      if (k !== i) {
+        const mult = C[k][i];
+        for (let j = i; j < 2 * n; j++) C[k][j] -= mult * C[i][j];
+      }
+    }
+  }
+  return C.map(row => row.slice(n));
+};
+
+/**
+ * Multiplies a matrix by a vector.
+ */
+const multiplyMatrixVector = (M, V) => M.map(row => row.reduce((acc, val, j) => acc + val * V[j], 0));
+
+/**
+ * Multiplies two matrices.
+ */
+const multiplyMatrices = (A, B) => {
+  const rowsA = A.length, colsA = A[0].length, rowsB = B.length, colsB = B[0].length;
+  if (colsA !== rowsB) return null;
+  const C = Array(rowsA).fill(0).map(() => Array(colsB).fill(0));
+  for (let i = 0; i < rowsA; i++) {
+    for (let j = 0; j < colsB; j++) {
+      for (let k = 0; k < colsA; k++) {
+        C[i][j] += A[i][k] * B[k][j];
+      }
+    }
+  }
+  return C;
+};
+
+// --- Core Data and State Management ---
+const MATERIALS = {
+  steel: { name: 'Structural Steel', E: 200e9, A: 0.01, density: 7850, tensionLimit: 400e6, compressionLimit: 400e6, costPerMeter: 500, color: '#a0a0a0' },
+  wood: { name: 'Douglas Fir', E: 13e9, A: 0.05, density: 530, tensionLimit: 30e6, compressionLimit: 10e6, costPerMeter: 150, color: '#c29861' },
+  cable: { name: 'High-Tensile Cable', E: 150e9, A: 0.005, density: 7850, tensionLimit: 1200e6, compressionLimit: 0, costPerMeter: 800, color: '#60a5fa' },
+};
+// Pre-built Warren Truss configuration
+const INITIAL_NODES = [
+  { id: 1, x: 50, y: 400, type: 'pin' }, { id: 2, x: 250, y: 200, type: 'intermediate' },
+  { id: 3, x: 450, y: 400, type: 'intermediate' }, { id: 4, x: 650, y: 200, type: 'intermediate' },
+  { id: 5, x: 850, y: 400, type: 'intermediate' }, { id: 6, x: 950, y: 400, type: 'roller' }
+];
+
+const INITIAL_MEMBERS = [
+  // Top chord
+  { id: 1, startNodeId: 2, endNodeId: 4, material: MATERIALS.steel },
+  // Bottom chord
+  { id: 2, startNodeId: 1, endNodeId: 3, material: MATERIALS.steel },
+  { id: 3, startNodeId: 3, endNodeId: 5, material: MATERIALS.steel },
+  { id: 4, startNodeId: 5, endNodeId: 6, material: MATERIALS.steel },
+  // Diagonals
+  { id: 5, startNodeId: 1, endNodeId: 2, material: MATERIALS.steel },
+  { id: 6, startNodeId: 2, endNodeId: 3, material: MATERIALS.steel },
+  { id: 7, startNodeId: 3, endNodeId: 4, material: MATERIALS.steel },
+  { id: 8, startNodeId: 4, endNodeId: 5, material: MATERIALS.steel },
+  { id: 9, startNodeId: 5, endNodeId: 6, material: MATERIALS.steel },
+];
+
+const INITIAL_VEHICLE_PATH = [1, 3, 5, 6];
+
+// --- React App (Main Component Structure) ---
+export default function App() {
+  const [nodes, setNodes] = useState(INITIAL_NODES);
+  const [members, setMembers] = useState(INITIAL_MEMBERS);
+  const [staticLoads, setStaticLoads] = useState([]);
+  const [vehicleLoad, setVehicleLoad] = useState({ enabled: true, weight: 20000, path: INITIAL_VEHICLE_PATH, position: 0.0, speed: 50 });
+  const [debrisParticles, setDebrisParticles] = useState([]);
+  const [activeTool, setActiveTool] = useState('select');
+  const [currentMaterialId, setCurrentMaterialId] = useState('steel');
+  const [modal, setModal] = useState({ open: false, type: null, data: {} });
+  const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false);
+  const svgRef = useRef(null);
+  const [viewBox, setViewBox] = useState({ x: 0, y: 0, w: 1000, h: 750 });
+  const [isPanning, setIsPanning] = useState(false);
+  const [startPanPoint, setStartPanPoint] = useState(null);
+  const [tempLine, setTempLine] = useState(null);
+  const [highlightNode, setHighlightNode] = useState(null); // State to highlight the touched node
+  const simulationAnimationRef = useRef(null);
+  const [memberDamage, setMemberDamage] = useState({});
+  const lastStableResultsRef = useRef(null);
+  const [simulation, setSimulation] = useState({
+    status: 'idle',
+    mode: 'displacement',
+    results: { displacements: {}, member_results: [] },
+    dynamicResults: { maxStresses: {}, vehiclePosition: { x: 0, y: 0 } },
+    failureInfo: { failedMemberId: null, message: '' },
+    bucklingFactor: null,
+    bucklingModeShape: [],
+    deformationScale: 50,
+    showDeformed: true,
+  });
+
+  // Calculate self-weight loads for each member. This runs only when members change.
+  const selfWeightLoads = useMemo(() => {
+    const loads = [];
+    const gravity = 9.81; // m/s^2
+    members.forEach(member => {
+      const n1 = nodes.find(n => n.id === member.startNodeId);
+      const n2 = nodes.find(n => n.id === member.endNodeId);
+      if (!n1 || !n2) return;
+      const length = Math.sqrt((n2.x - n1.x) ** 2 + (n2.y - n1.y) ** 2) / 100; // Convert to meters
+      const memberWeight = member.material.density * member.material.A * length * gravity;
+      loads.push({ nodeId: n1.id, fx: 0, fy: memberWeight / 2 });
+      loads.push({ nodeId: n2.id, fx: 0, fy: memberWeight / 2 });
+    });
+    return loads;
+  }, [members, nodes]);
+
+  // Run initial static analysis for self-weight to show initial sag
+  useEffect(() => {
+    const allLoads = [...staticLoads, ...selfWeightLoads];
+    const results = solveTruss(nodes, members, allLoads, memberDamage);
+    setSimulation(prev => ({ ...prev, status: 'success', results }));
+    lastStableResultsRef.current = results;
+  }, [nodes, members, staticLoads, selfWeightLoads, memberDamage]);
+
+  const structureCost = useMemo(() => members.reduce((acc, member) => {
+    const n1 = nodes.find(n => n.id === member.startNodeId);
+    const n2 = nodes.find(n => n.id === member.endNodeId);
+    if (!n1 || !n2) return acc;
+    const length = Math.sqrt((n2.x - n1.x) ** 2 + (n2.y - n1.y) ** 2) / 100;
+    return acc + (length * member.material.costPerMeter);
+  }, 0), [members, nodes]);
+
+  const getNextId = (arr) => arr.length > 0 ? Math.max(...arr.map(item => item.id) || [0]) + 1 : 1;
+
+  const resetStructure = () => {
+    setNodes(INITIAL_NODES);
+    setMembers(INITIAL_MEMBERS);
+    setStaticLoads([]);
+    setVehicleLoad(prev => ({ ...prev, path: INITIAL_VEHICLE_PATH, position: 0.0 }));
+    setDebrisParticles([]);
+    setMemberDamage({});
+    resetSimulationState();
+  };
+
+  const resetSimulationState = useCallback(() => {
+    if (simulationAnimationRef.current) cancelAnimationFrame(simulationAnimationRef.current);
+    setDebrisParticles([]);
+    setMemberDamage({});
+    lastStableResultsRef.current = null;
+    setSimulation(prev => ({
+      ...prev,
+      status: 'idle',
+      results: { displacements: {}, member_results: [] },
+      dynamicResults: { maxStresses: {}, vehiclePosition: { x: 0, y: 0 } },
+      failureInfo: {},
+      bucklingFactor: null,
+      bucklingModeShape: []
+    }));
+  }, []);
+
+  const runStaticAnalysis = () => {
+    if (members.length === 0) {
+      setModal({ open: true, type: 'info', data: { message: "Please add members to the structure before running an analysis." } });
+      return;
+    }
+    const allLoads = [...staticLoads, ...selfWeightLoads];
+    if (allLoads.length === 0) {
+      setModal({ open: true, type: 'info', data: { message: "Static analysis requires loads." } });
+      return;
+    }
+    resetSimulationState();
+    setSimulation(prev => ({ ...prev, status: 'running', mode: 'displacement' }));
+    setTimeout(() => {
+      const results = solveTruss(nodes, members, allLoads, memberDamage);
+      if (results.status === 'error') {
+        setSimulation(prev => ({ ...prev, status: 'failed', failureInfo: { failedMemberId: null, message: results.message } }));
+        return;
+      }
+      let failure = null;
+      for (const res of results.member_results) {
+        const member = members.find(m => m.id === res.id);
+        if (!member) continue;
+        const { stress } = res; const { tensionLimit, compressionLimit } = member.material;
+        if (stress > tensionLimit) { failure = { failedMemberId: member.id, message: `Member #${member.id} failed in tension.` }; break; }
+        if (stress < -compressionLimit) { failure = { failedMemberId: member.id, message: `Member #${member.id} failed in compression.` }; break; }
+      }
+      setSimulation(prev => ({ ...prev, status: failure ? 'failed' : 'success', results, failureInfo: failure || {} }));
+      if (failure) {
+        setMemberDamage(prev => ({ ...prev, [failure.failedMemberId]: 1 }));
+        lastStableResultsRef.current = results;
+      } else {
+        lastStableResultsRef.current = results;
+      }
+    }, 100);
+  };
+
+  const runDynamicSimulation = () => {
+    if (members.length === 0) {
+      setModal({ open: true, type: 'info', data: { message: "Please add members to the structure before running an analysis." } });
+      return;
+    }
+    if (vehicleLoad.path.length < 2) {
+      setModal({ open: true, type: 'info', data: { message: "Please define a vehicle path with at least two nodes." } });
+      return;
+    }
+    resetSimulationState();
+
+    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    let pathSegments = [];
+    let totalPathLength = 0;
+    for (let i = 0; i < vehicleLoad.path.length - 1; i++) {
+      const n1 = nodeMap.get(vehicleLoad.path[i]);
+      const n2 = nodeMap.get(vehicleLoad.path[i + 1]);
+      const length = Math.sqrt((n2.x - n1.x) ** 2 + (n2.y - n1.y) ** 2);
+      pathSegments.push({ n1, n2, length, startLength: totalPathLength });
+      totalPathLength += length;
+    }
+
+    let maxStresses = {};
+    members.forEach(m => maxStresses[m.id] = 0);
+    let animationStartTime = null;
+
+    const animate = (time) => {
+      if (animationStartTime === null) animationStartTime = time;
+      const elapsedTime = (time - animationStartTime) / 1000;
+      const distanceTravelled = elapsedTime * vehicleLoad.speed;
+      const position = Math.min(1.0, distanceTravelled / totalPathLength);
+
+      let currentSegment = pathSegments.find(s => distanceTravelled >= s.startLength && distanceTravelled < s.startLength + s.length);
+      if (!currentSegment) {
+        setSimulation(prev => ({ ...prev, status: 'success', dynamicResults: { ...prev.dynamicResults, maxStresses } }));
+        return;
+      }
+
+      const { n1, n2, length, startLength } = currentSegment;
+      const distIntoSegment = distanceTravelled - startLength;
+      const ratio = distIntoSegment / length;
+
+      const vehicleX = n1.x + (n2.x - n1.x) * ratio;
+      const vehicleY = n1.y + (n2.y - n1.y) * ratio;
+
+      const vehicleLoads = [
+        { id: 'v1', nodeId: n1.id, fx: 0, fy: vehicleLoad.weight * (1 - ratio) },
+        { id: 'v2', nodeId: n2.id, fx: 0, fy: vehicleLoad.weight * ratio }
+      ];
+
+      const allLoads = [...staticLoads, ...selfWeightLoads, ...vehicleLoads];
+      const results = solveTruss(nodes, members, allLoads, memberDamage);
+
+      if (results.status === 'error') {
+        initiateDebrisFall(lastStableResultsRef.current);
+        setSimulation(prev => ({ ...prev, status: 'failed', failureInfo: { message: `Structure failed during transit at ${Math.round(position * 100)}%!` }, dynamicResults: { ...prev.dynamicResults, maxStresses, vehiclePosition: { x: vehicleX, y: vehicleY } } }));
+        return;
+      }
+
+      let failure = null;
+      results.member_results.forEach(res => {
+        maxStresses[res.id] = Math.max(maxStresses[res.id] || 0, Math.abs(res.stress));
+        const member = members.find(m => m.id === res.id);
+        if (!member) return;
+        const { stress } = res; const { tensionLimit, compressionLimit } = member.material;
+        if (stress > tensionLimit || stress < -compressionLimit) {
+          failure = { failedMemberId: member.id, message: `Member #${member.id} failed.` };
+        }
+      });
+
+      if (failure) {
+        setMemberDamage(prev => ({ ...prev, [failure.failedMemberId]: 1 }));
+        initiateDebrisFall(results);
+        setSimulation(prev => ({ ...prev, status: 'failed', failureInfo: failure, results, dynamicResults: { ...prev.dynamicResults, maxStresses, vehiclePosition: { x: vehicleX, y: vehicleY } } }));
+        return;
+      }
+
+      lastStableResultsRef.current = results;
+      setSimulation(prev => ({ ...prev, status: 'dynamic', results, dynamicResults: { maxStresses, vehiclePosition: { x: vehicleX, y: vehicleY } } }));
+
+      simulationAnimationRef.current = requestAnimationFrame(animate);
+    };
+
+    simulationAnimationRef.current = requestAnimationFrame(animate);
+  };
+
+
+  const initiateDebrisFall = (lastStableResults) => {
+    if (!lastStableResults) return;
+    const remainingMembers = members.filter(m => (lastStableResults.member_results.find(r => r.id === m.id)?.damage || 0) < 1);
+    const adj = new Map();
+    nodes.forEach(n => adj.set(n.id, []));
+    remainingMembers.forEach(m => {
+      adj.get(m.startNodeId).push(m.endNodeId);
+      adj.get(m.endNodeId).push(m.startNodeId);
+    });
+
+    const connectedToSupport = new Set();
+    const queue = nodes.filter(n => n.type === 'pin' || n.type === 'roller' || n.type === 'fixed').map(n => n.id);
+    queue.forEach(id => connectedToSupport.add(id));
+
+    let head = 0;
+    while (head < queue.length) {
+      const u = queue[head++];
+      (adj.get(u) || []).forEach(v => {
+        if (!connectedToSupport.has(v)) {
+          connectedToSupport.add(v);
+          queue.push(v);
+        }
+      });
+    }
+
+    const newDebris = nodes.filter(n => !connectedToSupport.has(n.id))
+      .map(n => ({ id: n.id, x: n.x, y: n.y, vx: 0, vy: 0 }));
+    setDebrisParticles(newDebris);
+  };
+
+  useEffect(() => {
+    if (debrisParticles.length === 0) {
+      if (simulationAnimationRef.current) cancelAnimationFrame(simulationAnimationRef.current);
+      return;
+    }
+    const gravity = 9.81 * 10;
+    let lastTime = performance.now();
+    const animate = (time) => {
+      const dt = (time - lastTime) / 1000;
+      setDebrisParticles(prevDebris =>
+        prevDebris.map(p => ({ ...p, x: p.x + p.vx * dt, y: p.y + p.vy * dt, vy: p.vy + gravity * dt }))
+          .filter(p => p.y < viewBox.y + viewBox.h + 100)
+      );
+      lastTime = time;
+      simulationAnimationRef.current = requestAnimationFrame(animate);
+    };
+    simulationAnimationRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(simulationAnimationRef.current);
+  }, [debrisParticles.length, viewBox.y, viewBox.h]);
+
+  const runBucklingAnalysis = () => {
+    if (members.length === 0) {
+      setModal({ open: true, type: 'info', data: { message: "Please add members to the structure before running an analysis." } });
+      return;
+    }
+    const allLoads = [...staticLoads, ...selfWeightLoads];
+    if (allLoads.length === 0) {
+      setModal({ open: true, type: 'info', data: { message: "Buckling analysis requires a static load to define the reference stress state." } });
+      return;
+    }
+    resetSimulationState();
+    setSimulation(prev => ({ ...prev, status: 'running', mode: 'buckling' }));
+    setTimeout(() => {
+      const staticResults = solveTruss(nodes, members, allLoads, memberDamage);
+      if (staticResults.status === 'error') {
+        setSimulation(prev => ({ ...prev, status: 'failed', failureInfo: { message: `Static pre-analysis failed: ${staticResults.message}` } }));
+        return;
+      }
+      const Kg = assembleGeometricStiffnessMatrix(nodes, members, staticResults.member_results, staticResults.dofMap, staticResults.dofCount);
+      const eigenResults = solveEigenvalueProblem(staticResults.K, Kg, staticResults.dofCount);
+      setSimulation(prev => ({ ...prev, status: 'buckling', results: staticResults, bucklingFactor: eigenResults.factor, bucklingModeShape: eigenResults.modeShape, failureInfo: {} }));
+    }, 100);
+  };
+
+  return (
+    <>
+      <div className="bg-gray-950 text-white w-screen min-h-screen flex flex-col font-sans overflow-hidden">
+        <Header cost={structureCost} onMenuClick={() => setIsMobilePanelOpen(!isMobilePanelOpen)} />
+        <main className="flex-1 flex flex-col lg:flex-row relative">
+          <ControlPanel
+            activeTool={activeTool}
+            setActiveTool={setActiveTool}
+            currentMaterialId={currentMaterialId}
+            setCurrentMaterialId={setCurrentMaterialId}
+            simulationStatus={simulation.status}
+            runStaticAnalysis={runStaticAnalysis}
+            runDynamicSimulation={runDynamicSimulation}
+            runBucklingAnalysis={runBucklingAnalysis}
+            resetSimulation={resetSimulationState}
+            resetStructure={resetStructure}
+            isLoadDefined={staticLoads.length > 0}
+            isPathDefined={vehicleLoad.path.length > 1}
+            isMobilePanelOpen={isMobilePanelOpen}
+            setIsMobilePanelOpen={setIsMobilePanelOpen}
+          />
+          <Viewport
+            nodes={nodes}
+            members={members}
+            staticLoads={staticLoads}
+            vehicleLoad={vehicleLoad}
+            debrisParticles={debrisParticles}
+            simulation={simulation}
+            activeTool={activeTool}
+            currentMaterialId={currentMaterialId}
+            tempLine={tempLine}
+            setTempLine={setTempLine}
+            viewBox={viewBox}
+            setViewBox={setViewBox}
+            isPanning={isPanning}
+            setIsPanning={setIsPanning}
+            startPanPoint={startPanPoint}
+            setStartPanPoint={setStartPanPoint}
+            svgRef={svgRef}
+            setNodes={setNodes}
+            setMembers={setMembers}
+            setStaticLoads={setStaticLoads}
+            setVehicleLoad={setVehicleLoad}
+            getNextId={getNextId}
+            setModal={setModal}
+            setHighlightNode={setHighlightNode}
+            highlightNode={highlightNode}
+            memberDamage={memberDamage}
+          />
+          <DiagnosticsPanel
+            simulation={simulation}
+            members={members}
+            onDeformationScaleChange={(e) => setSimulation(prev => ({ ...prev, deformationScale: Number(e.target.value) }))}
+            onShowDeformedChange={(e) => setSimulation(prev => ({ ...prev, showDeformed: e.target.checked }))}
+            onModeChange={(mode) => setSimulation(prev => ({ ...prev, mode }))}
+            memberDamage={memberDamage}
+          />
+        </main>
+      </div>
+      {modal.open && <Modal modal={modal} setModal={setModal} setStaticLoads={setStaticLoads} getNextId={getNextId} />}
+    </>
+  );
+}
+
+// --- Sub-Components ---
+
+const Header = ({ cost, onMenuClick }) => (
+  <header className="flex items-center justify-between p-2 px-4 bg-black/30 backdrop-blur-sm border-b border-gray-700 shadow-lg z-20 flex-shrink-0">
+    <div className="flex items-center gap-2">
+      <button onClick={onMenuClick} className="lg:hidden p-2 rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition">
+        <MenuIcon />
+      </button>
+      <h1 className="text-xl font-extrabold text-cyan-400 font-sans tracking-wide">Archē</h1>
+      <span className="text-xs font-mono text-gray-400 hidden sm:inline">Truss & Bridge Simulator</span>
+    </div>
+    <div className="flex items-center gap-4 text-sm font-mono">
+      <div>Total Cost: <span className="text-green-400 font-bold">${cost.toLocaleString('en-US', { maximumFractionDigits: 0 })}</span></div>
+    </div>
+  </header>
+);
+
+const ControlPanel = ({ activeTool, setActiveTool, currentMaterialId, setCurrentMaterialId, simulationStatus, runStaticAnalysis, runDynamicSimulation, runBucklingAnalysis, resetSimulation, resetStructure, isLoadDefined, isPathDefined, isMobilePanelOpen, setIsMobilePanelOpen }) => {
+  const tools = [
+    { id: 'select', Icon: CursorArrowIcon, name: 'Select & Pan' },
+    { id: 'node', Icon: PlusIcon, name: 'Add Pin Node' },
+    { id: 'roller', Icon: RollerIcon, name: 'Add Roller Node' },
+    { id: 'member', Icon: MinusIcon, name: 'Add Member' },
+    { id: 'static_load', Icon: DownloadIcon, name: 'Static Load' },
+    { id: 'vehicle_path', Icon: PathIcon, name: 'Vehicle Path' },
+    { id: 'delete', Icon: Trash2Icon, name: 'Delete' }
+  ];
+  return (
+    <aside className={`absolute lg:relative top-0 left-0 h-full w-64 bg-gray-900 bg-opacity-95 backdrop-blur-md p-4 border-r border-gray-700 flex flex-col gap-6 overflow-y-auto z-50 transform lg:transform-none transition-transform duration-300 ease-in-out ${isMobilePanelOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="lg:hidden flex justify-end">
+        <button onClick={() => setIsMobilePanelOpen(false)} className="p-2 rounded-full hover:bg-gray-700 transition">
+          <XIcon />
+        </button>
+      </div>
+      <div>
+        <h2 className="text-lg font-semibold mb-3 text-cyan-300">Tools</h2>
+        <div className="grid grid-cols-2 gap-2">{tools.map(tool => {
+          const { Icon } = tool;
+          return (<button key={tool.id} onClick={() => setActiveTool(tool.id)} title={tool.name} className={`p-2 rounded-md flex flex-col items-center justify-center transition-all duration-200 aspect-square ${activeTool === tool.id ? 'bg-cyan-500 text-white shadow-lg ring-2 ring-cyan-300' : 'bg-gray-700 hover:bg-gray-600'}`}><Icon /><span className="text-xs mt-1 capitalize">{tool.id.replace(/_/g, ' ')}</span></button>)
+        })}</div>
+      </div>
+      <div>
+        <h2 className="text-lg font-semibold mb-3 text-cyan-300">Materials</h2>
+        <div className="flex flex-col gap-2">{Object.entries(MATERIALS).map(([id, mat]) => (<button key={id} onClick={() => setCurrentMaterialId(id)} className={`p-3 rounded-md text-left transition-all duration-200 border-2 ${currentMaterialId === id ? 'border-cyan-400 bg-cyan-900/50' : 'border-gray-700 bg-gray-800 hover:bg-gray-700'}`}><div className="flex justify-between items-center"><span className="font-bold">{mat.name}</span><div className="w-4 h-4 rounded-full" style={{ backgroundColor: mat.color }}></div></div><p className="text-xs text-gray-400 mt-1">Cost: ${mat.costPerMeter}/m</p></button>))}</div>
+      </div>
+      <div>
+        <h2 className="text-lg font-semibold mb-3 text-cyan-300">Simulation</h2>
+        <div className="flex flex-col gap-2">
+          <button onClick={runDynamicSimulation} disabled={simulationStatus !== 'idle' && simulationStatus !== 'success' || !isPathDefined} className="p-3 bg-teal-600 hover:bg-teal-500 rounded-md font-bold flex items-center justify-center gap-2 transition disabled:bg-gray-500 disabled:cursor-not-allowed"><TruckIcon /> Run Dynamic</button>
+          <button onClick={runStaticAnalysis} disabled={simulationStatus !== 'idle' && simulationStatus !== 'success' || !isLoadDefined} className="p-3 bg-green-600 hover:bg-green-500 rounded-md font-bold flex items-center justify-center gap-2 transition disabled:bg-gray-500 disabled:cursor-not-allowed"><PlayIcon /> Run Static Analysis</button>
+          <button onClick={runBucklingAnalysis} disabled={simulationStatus !== 'idle' && simulationStatus !== 'success' || !isLoadDefined} className="p-3 bg-purple-600 hover:bg-purple-500 rounded-md font-bold flex items-center justify-center gap-2 transition disabled:bg-gray-500 disabled:cursor-not-allowed"><ZapIcon /> Run Buckling</button>
+          <button onClick={resetSimulation} className="p-3 bg-yellow-600 hover:bg-yellow-500 rounded-md font-bold flex items-center justify-center gap-2 transition"><SquareIcon /> Reset Sim</button>
+          <button onClick={resetStructure} className="p-3 bg-red-700 hover:bg-red-600 rounded-md font-bold flex items-center justify-center gap-2 transition"><RefreshCwIcon /> Clear All</button>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+const Viewport = ({ nodes, members, staticLoads, vehicleLoad, debrisParticles, simulation, activeTool, currentMaterialId, tempLine, setTempLine, viewBox, setViewBox, isPanning, setIsPanning, startPanPoint, setStartPanPoint, svgRef, setNodes, setMembers, setStaticLoads, setVehicleLoad, getNextId, setModal, setHighlightNode, highlightNode, memberDamage }) => {
+  const getSVGCoords = useCallback((e) => {
+    if (!svgRef.current) return { x: 0, y: 0 };
+    const clientX = e.clientX || e.touches[0].clientX;
+    const clientY = e.clientY || e.touches[0].clientY;
+    const svgRect = svgRef.current.getBoundingClientRect();
+    const x = viewBox.x + (clientX - svgRect.left) / svgRect.width * viewBox.w;
+    const y = viewBox.y + (clientY - svgRect.top) / svgRect.height * viewBox.h;
+    return { x, y };
+  }, [svgRef, viewBox]);
+
+  const findNearbyNode = useCallback((coords, threshold = 15) => {
+    const viewportWidth = svgRef.current?.clientWidth || 1;
+    const thresholdSq = (threshold * (viewBox.w / viewportWidth)) ** 2;
+    for (const node of nodes) {
+      const distSq = (node.x - coords.x) ** 2 + (node.y - coords.y) ** 2;
+      if (distSq < thresholdSq) return node;
+    }
+    return null;
+  }, [nodes, viewBox.w]);
+
+  const handlePointerDown = (e) => {
+    e.preventDefault(); // Prevent default touch behavior like scrolling
+    const coords = getSVGCoords(e);
+    setHighlightNode(findNearbyNode(coords));
+    if (activeTool === 'select' || e.ctrlKey || e.metaKey || (e.touches && e.touches.length > 1)) {
+      setIsPanning(true);
+      setStartPanPoint({ x: e.clientX || e.touches[0].clientX, y: e.clientY || e.touches[0].clientY, initialViewBox: { ...viewBox } });
+      return;
+    }
+    const nearbyNode = findNearbyNode(coords);
+    switch (activeTool) {
+      case 'node':
+        if (!nearbyNode) setNodes(prev => [...prev, { id: getNextId(prev), x: coords.x, y: coords.y, type: 'pin' }]);
+        break;
+      case 'roller':
+        if (!nearbyNode) setNodes(prev => [...prev, { id: getNextId(prev), x: coords.x, y: coords.y, type: 'roller' }]);
+        break;
+      case 'member':
+        if (nearbyNode) setTempLine({ start: nearbyNode, end: coords });
+        break;
+      case 'static_load':
+        if (nearbyNode) setModal({ open: true, type: 'addLoad', data: { nodeId: nearbyNode.id } });
+        break;
+      case 'vehicle_path':
+        if (nearbyNode) {
+          setVehicleLoad(prev => ({ ...prev, path: [...prev.path, nearbyNode.id] }));
+        }
+        break;
+      case 'delete':
+        if (nearbyNode) {
+          setNodes(prev => prev.filter(n => n.id !== nearbyNode.id));
+          setMembers(prev => prev.filter(m => m.startNodeId !== nearbyNode.id && m.endNodeId !== nearbyNode.id));
+          setStaticLoads(prev => prev.filter(l => l.nodeId !== nearbyNode.id));
+          setVehicleLoad(prev => ({ ...prev, path: prev.path.filter(id => id !== nearbyNode.id) }));
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    if (isPanning && startPanPoint) {
+      const clientX = e.clientX || e.touches[0].clientX;
+      const clientY = e.clientY || e.touches[0].clientY;
+      const dx = clientX - startPanPoint.x;
+      const dy = clientY - startPanPoint.y;
+      const scaleX = startPanPoint.initialViewBox.w / svgRef.current.clientWidth;
+      const scaleY = startPanPoint.initialViewBox.h / svgRef.current.clientHeight;
+      setViewBox({
+        x: startPanPoint.initialViewBox.x - dx * scaleX,
+        y: startPanPoint.initialViewBox.y - dy * scaleY,
+        w: startPanPoint.initialViewBox.w,
+        h: startPanPoint.initialViewBox.h,
+      });
+    }
+    if (tempLine) {
+      setTempLine(prev => ({ ...prev, end: getSVGCoords(e) }));
+    }
+  };
+
+  const handlePointerUp = () => {
+    setIsPanning(false);
+    setStartPanPoint(null);
+    setHighlightNode(null);
+    if (tempLine) {
+      const endNode = findNearbyNode(tempLine.end);
+      if (endNode && endNode.id !== tempLine.start.id) {
+        const existingMember = members.find(m => 
+          (m.startNodeId === tempLine.start.id && m.endNodeId === endNode.id) ||
+          (m.endNodeId === tempLine.start.id && m.startNodeId === endNode.id)
+        );
+        if(!existingMember) {
+          const newMember = { id: getNextId(members), startNodeId: tempLine.start.id, endNodeId: endNode.id, material: MATERIALS[currentMaterialId] };
+          setMembers(prev => [...prev, newMember]);
+        }
+      }
+      setTempLine(null);
+    }
+  };
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const { x, y } = getSVGCoords(e);
+    const scale = e.deltaY > 0 ? 1.1 : 0.9;
+    setViewBox(prev => ({
+      w: prev.w * scale,
+      h: prev.h * scale,
+      x: x - (x - prev.x) * scale,
+      y: y - (y - prev.y) * scale,
+    }));
+  };
+
+  const renderedElements = useMemo(() => {
+    const { results, deformationScale, showDeformed, status, mode, bucklingModeShape } = simulation;
+    if (!results?.displacements || !showDeformed || (status !== 'success' && status !== 'failed' && status !== 'buckling' && status !== 'dynamic')) {
+      return { shapes: [] };
+    }
+
+    const getNodePosition = (node) => {
+      if (mode === 'buckling' && status === 'buckling' && bucklingModeShape?.length > 0) {
+        const dofMap = results.dofMap;
+        const dofX = dofMap.get(`${node.id}-x`);
+        const dofY = dofMap.get(`${node.id}-y`);
+        const dx = dofX !== undefined ? bucklingModeShape[dofX] || 0 : 0;
+        const dy = dofY !== undefined ? bucklingModeShape[dofY] || 0 : 0;
+        return { x: node.x + dx * deformationScale * 5, y: node.y + dy * deformationScale * 5 };
+      }
+      if (results.displacements[node.id]) {
+        return { x: node.x + results.displacements[node.id].ux * deformationScale, y: node.y + results.displacements[node.id].uy * deformationScale };
+      }
+      return { x: node.x, y: node.y };
+    };
+
+    const shapes = members.map(member => {
+      const n1 = nodes.find(n => n.id === member.startNodeId);
+      const n2 = nodes.find(n => n.id === member.endNodeId);
+      if (!n1 || !n2 || memberDamage[member.id] === 1) return null;
+      const pos1 = getNodePosition(n1); const pos2 = getNodePosition(n2);
+      return <line key={`shape-${member.id}`} x1={pos1.x} y1={pos1.y} x2={pos2.x} y2={pos2.y} stroke="rgba(255,255,255,0.2)" strokeWidth="5" />;
+    });
+    return { shapes };
+  }, [simulation, nodes, members, memberDamage]);
+
+  const NodeComponent = ({ node }) => {
+    const isHighlighted = highlightNode?.id === node.id;
+    const fill = (node.type === 'pin' || node.type === 'fixed') ? '#3b82f6' : node.type === 'roller' ? '#14b8a6' : '#f0f0f0';
+    if (node.type === 'roller') {
+      return (
+        <g>
+          <circle cx={node.x} cy={node.y} r="8" fill={fill} stroke="#ffffff" strokeWidth="2" />
+          <line x1={node.x - 12} y1={node.y + 12} x2={node.x + 12} y2={node.y + 12} stroke="#ffffff" strokeWidth="2" />
+          <circle cx={node.x - 6} cy={node.y + 9} r="2" stroke="#ffffff" strokeWidth="1" />
+          <circle cx={node.x + 6} cy={node.y + 9} r="2" stroke="#ffffff" strokeWidth="1" />
+          {isHighlighted && <circle cx={node.x} cy={node.y} r="15" fill="none" stroke="#60a5fa" strokeWidth="2" strokeDasharray="3,3" />}
+        </g>
+      );
+    }
+    return (
+      <g>
+        <circle cx={node.x} cy={node.y} r={(node.type === 'pin' || node.type === 'fixed') ? 12 : 8} fill={fill} stroke="#ffffff" strokeWidth="2" />
+        {isHighlighted && <circle cx={node.x} cy={node.y} r="15" fill="none" stroke="#60a5fa" strokeWidth="2" strokeDasharray="3,3" />}
+      </g>
+    );
+  };
+
+  const getMemberColor = (member) => {
+    const { status, results, dynamicResults } = simulation;
+    const res = results.member_results?.find(r => r.id === member.id);
+    const stress = res?.stress;
+    if (memberDamage[member.id] === 1) return '#dc2626'; // Red for failed member
+
+    if (status === 'dynamic') {
+      const limit = stress > 0 ? member.material.tensionLimit : member.material.compressionLimit;
+      const stressRatio = limit > 0 ? Math.abs(stress) / limit : 0;
+      const hue = (1 - Math.min(stressRatio, 1)) * 120; // Green to Yellow to Red gradient
+      return `hsl(${hue}, 100%, 50%)`;
+    }
+
+    if (status === 'success' || (status === 'buckling' && simulation.bucklingFactor > 0) || status === 'failed') {
+      const limit = member.material.tensionLimit; // Use tension for stress ratio visualization
+      const stressRatio = limit > 0 ? Math.abs(stress) / limit : 0;
+      if (stressRatio > 0.8) return '#facc15'; // Yellow for high stress
+      if (stress > 0) return '#f87171'; // Red for tension
+      if (stress < 0) return '#60a5fa'; // Blue for compression
+    }
+
+    if (status === 'success' && Object.keys(dynamicResults.maxStresses).length > 0) {
+      const maxStress = dynamicResults.maxStresses[member.id] || 0;
+      const limit = member.material.tensionLimit;
+      const stressRatio = limit > 0 ? maxStress / limit : 0;
+      const hue = (1 - Math.min(stressRatio, 1)) * 120;
+      return `hsl(${hue}, 100%, 50%)`;
+    }
+    
+    return member.material.color;
+  };
+
+  const activeNodes = useMemo(() => new Set(nodes.filter(n => !debrisParticles.find(p => p.id === n.id)).map(n => n.id)), [nodes, debrisParticles]);
+
+  return (
+    <div className="flex-1 relative bg-gray-950 cursor-crosshair" onMouseUp={handlePointerUp} onTouchEnd={handlePointerUp} onWheel={handleWheel}>
+      <svg ref={svgRef} className="w-full h-full" viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`} onMouseDown={handlePointerDown} onMouseMove={handlePointerMove} onTouchStart={handlePointerDown} onTouchMove={handlePointerMove}>
+        <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0 L0 0 L0 50" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="1" /></pattern></defs>
+        <rect x={viewBox.x} y={viewBox.y} width={viewBox.w} height={viewBox.h} fill="url(#grid)" />
+        {renderedElements.shapes}
+        {members.filter(m => activeNodes.has(m.startNodeId) && activeNodes.has(m.endNodeId)).map(member => {
+          const n1 = nodes.find(n => n.id === member.startNodeId); const n2 = nodes.find(n => n.id === member.endNodeId);
+          if (!n1 || !n2 || memberDamage[member.id] === 1) return null;
+          return <line key={member.id} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke={getMemberColor(member)} strokeWidth="5" />;
+        })}
+        {tempLine && <line x1={tempLine.start.x} y1={tempLine.start.y} x2={tempLine.end.x} y2={tempLine.end.y} stroke={MATERIALS[currentMaterialId].color} strokeWidth="3" strokeDasharray="5 5" />}
+        {nodes.filter(n => activeNodes.has(n.id)).map(node => <NodeComponent key={node.id} node={node} />)}
+        {debrisParticles.map(p => <circle key={`debris-${p.id}`} cx={p.x} cy={p.y} r="4" fill="#6b7280" />)}
+        {staticLoads.map(load => {
+          const node = nodes.find(n => n.id === load.nodeId); if (!node) return null;
+          const angle = Math.atan2(load.fy, load.fx) * 180 / Math.PI; const magnitude = Math.sqrt(load.fx ** 2 + load.fy ** 2);
+          const length = 20 + Math.log10(magnitude / 1000) * 10;
+          return <g key={load.id} transform={`translate(${node.x} ${node.y}) rotate(${angle})`}><line x1="0" y1="0" x2={length} y2="0" stroke="#facc15" strokeWidth="3" /><polygon points={`${length},0 ${length - 10},-5 ${length - 10},5`} fill="#facc15" /></g>;
+        })}
+        {simulation.status === 'dynamic' && <TruckIcon x={simulation.dynamicResults.vehiclePosition.x - 12} y={simulation.dynamicResults.vehiclePosition.y - 12} className="text-red-400 w-6 h-6" />}
+      </svg>
+      <div className="absolute bottom-4 left-4 text-xs text-gray-500 bg-black/40 p-2 rounded-md font-mono hidden md:block">
+        <p><span className="font-bold">Touch and Drag</span> to pan.</p>
+        <p><span className="font-bold">Pinch</span> to zoom.</p>
+        <p>Or use <span className="font-bold">Ctrl + Drag</span> and <span className="font-bold">Scroll</span> for desktop.</p>
+      </div>
+    </div>
+  );
+};
+
+const DiagnosticsPanel = ({ simulation, members, onDeformationScaleChange, onShowDeformedChange, onModeChange, memberDamage }) => {
+  const { status, dynamicResults, failureInfo } = simulation;
+  const isDynamicFinished = status === 'success' && Object.keys(dynamicResults.maxStresses).length > 0;
+
+  return (
+    <aside className="w-80 bg-gray-900 bg-opacity-95 backdrop-blur-md p-4 border-l border-gray-700 flex flex-col gap-4 z-10 flex-shrink-0 hidden lg:flex">
+      <h2 className="text-lg font-semibold text-cyan-300">Diagnostics</h2>
+      <div className="p-4 rounded-lg bg-gray-800 border border-gray-700">
+        <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
+          {(status === 'success' || isDynamicFinished) && <CheckCircleIcon className="text-green-400" />}
+          {status === 'failed' && <AlertTriangleIcon className="text-red-400" />}
+          {status === 'buckling' && <ZapIcon className="text-purple-400" />}
+          {(status === 'running' || status === 'dynamic') && <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-cyan-400"></div>}
+          Status: <span className={`capitalize ${status === 'success' || isDynamicFinished ? 'text-green-400' : status === 'failed' ? 'text-red-400' : status === 'buckling' ? 'text-purple-400' : 'text-cyan-400'}`}>{isDynamicFinished ? 'Dynamic Complete' : status}</span>
+        </h3>
+        {failureInfo?.message && <p className="text-sm text-red-300">{failureInfo.message}</p>}
+        {isDynamicFinished && <p className="text-sm text-green-300">Vehicle transit successful. Displaying stress envelope.</p>}
+        {status === 'success' && !isDynamicFinished && <p className="text-sm text-green-300">Analysis complete, structure is stable.</p>}
+        {status === 'idle' && <p className="text-sm text-gray-400">Awaiting simulation.</p>}
+      </div>
+      <div className="p-4 rounded-lg bg-gray-800 border border-gray-700">
+        <h3 className="font-bold text-md mb-3">Visualization</h3>
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="flex items-center justify-between"><label htmlFor="showDeformed">Show Deformed Shape</label><input type="checkbox" id="showDeformed" checked={simulation.showDeformed} onChange={onShowDeformedChange} className="form-checkbox h-5 w-5 text-cyan-500 bg-gray-700 border-gray-600 rounded focus:ring-cyan-500" /></div>
+          <div className="flex flex-col"><label htmlFor="deformationScale" className="mb-1">Deformation Scale: {simulation.deformationScale}x</label><input type="range" id="deformationScale" min="1" max="500" step="1" value={simulation.deformationScale} onChange={onDeformationScaleChange} className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer" /></div>
+        </div>
+      </div>
+      <div className="flex-1 p-4 rounded-lg bg-gray-800 border border-gray-700 overflow-y-auto">
+        <h3 className="font-bold text-md mb-2">{isDynamicFinished ? "Max Stress Envelope" : "Member Analysis"}</h3>
+        <div className="text-xs font-mono text-gray-400">
+          <div className="grid grid-cols-3 gap-2 font-bold border-b border-gray-600 pb-1 mb-1"><span>ID</span><span>Force(kN)</span><span>Stress(%)</span></div>
+          <div className="max-h-64 overflow-y-auto">{members.filter(m => memberDamage[m.id] !== 1).map(member => {
+            let forceText = '-';
+            let stressPercentText = '-';
+            let rowClass = '';
+            let forceClass = '';
+
+            if (isDynamicFinished) {
+              const maxStress = dynamicResults.maxStresses[member.id] || 0;
+              const limit = member.material.tensionLimit;
+              stressPercentText = limit > 0 ? (maxStress / limit * 100).toFixed(0) + '%' : 'N/A';
+              if (maxStress / limit > 0.85) rowClass = 'text-yellow-400 font-bold';
+            } else {
+              const res = simulation.results.member_results?.find(r => r.id === member.id);
+              if (res) {
+                forceText = (res.force / 1000).toFixed(2);
+                const limit = res.stress > 0 ? member.material.tensionLimit : member.material.compressionLimit;
+                stressPercentText = limit > 0 ? (Math.abs(res.stress) / limit * 100).toFixed(0) + '%' : 'N/A';
+                if (res.damage === 1) rowClass = 'bg-red-800 text-white';
+                else if (res.damage > 0) rowClass = 'text-yellow-400';
+                forceClass = res.force > 0 ? 'text-red-400' : res.force < 0 ? 'text-blue-400' : '';
+              }
+            }
+            return (<div key={member.id} className={`grid grid-cols-3 gap-2 py-0.5 rounded ${rowClass}`}>
+              <span>#{member.id}</span>
+              <span className={forceClass}>{forceText}</span>
+              <span>{stressPercentText}</span>
+            </div>)
+          })}</div>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+const Modal = ({ modal, setModal, setStaticLoads, getNextId }) => {
+  const [fx, setFx] = useState(0);
+  const [fy, setFy] = useState(10000);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (modal.type === 'addLoad') {
+      setStaticLoads(prev => [...prev, { id: getNextId(prev), nodeId: modal.data.nodeId, fx: Number(fx), fy: Number(fy) }]);
+    }
+    setModal({ open: false, type: null, data: {} });
+  };
+
+  const isAddLoad = modal.type === 'addLoad';
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+      <div className="bg-gray-800 rounded-lg shadow-xl p-6 border border-gray-600 w-full max-w-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold text-cyan-300">{isAddLoad ? 'Add Static Load' : 'Information'}</h2>
+          <button onClick={() => setModal({ open: false, type: null, data: {} })} className="text-gray-400 hover:text-white"><XIcon /></button>
+        </div>
+        {isAddLoad ? (
+          <form onSubmit={handleSubmit}>
+            <p className="text-sm text-gray-400 mb-4">Applying load to Node #{modal.data.nodeId}. Positive values are Right and Down.</p>
+            <div className="mb-4">
+              <label htmlFor="fx" className="block text-sm font-medium text-gray-300 mb-1">Horizontal Force (Fx) in Newtons</label>
+              <input type="number" id="fx" value={fx} onChange={e => setFx(e.target.value)} className="w-full bg-gray-700 border border-gray-600 rounded-md p-2 focus:ring-cyan-500 focus:border-cyan-500" />
+            </div>
+            <div className="mb-6">
+              <label htmlFor="fy" className="block text-sm font-medium text-gray-300 mb-1">Vertical Force (Fy) in Newtons</label>
+              <input type="number" id="fy" value={fy} onChange={e => setFy(e.target.value)} className="w-full bg-gray-700 border border-gray-600 rounded-md p-2 focus:ring-cyan-500 focus:border-cyan-500" />
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" className="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-4 rounded-md transition">Add Load</button>
+            </div>
+          </form>
+        ) : (
+          <div>
+            <p className="text-sm text-gray-300 flex items-center gap-2 mb-4"><InfoIcon className="text-yellow-400" /> {modal.data.message}</p>
+            <div className="flex justify-end">
+              <button onClick={() => setModal({ open: false, type: null, data: {} })} className="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-md transition">Close</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
